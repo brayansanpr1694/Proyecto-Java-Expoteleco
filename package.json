@@ -1,0 +1,46 @@
+{
+  "name": "edge-iot-framework",
+  "version": "1.0.0",
+  "description": "Backend OOP framework for heterogeneous Edge IoT devices in 5G private networks using Factory, Adapter, Observer, Strategy and Hybrid Persistence",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "client:stream": "ts-node-dev --transpile-only src/client-stream.ts",
+    "test": "jest --runInBand"
+  },
+  "keywords": [
+    "iot",
+    "edge",
+    "5g",
+    "design-patterns",
+    "clean-architecture",
+    "typeorm",
+    "mongoose"
+  ],
+  "author": "Centro de Operaciones IoT 5G",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.5",
+    "pg": "^8.13.1",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^0.3.20",
+    "uuid": "^11.0.5",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.10.7",
+    "@types/pg": "^8.11.11",
+    "@types/uuid": "^10.0.0",
+    "@types/ws": "^8.5.14",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.7.3"
+  }
+}

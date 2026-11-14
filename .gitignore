@@ -1,0 +1,23 @@
+# Dependencias
+node_modules/
+package-lock.json
+
+# Compilación TypeScript
+dist/
+
+# Variables de entorno y secretos
+.env
+.env.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Cobertura de pruebas
+coverage/
+
+# IDE y Sistema Operativo
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
