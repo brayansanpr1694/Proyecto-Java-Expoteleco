@@ -11,6 +11,7 @@ import {
 import { TipoProtocolo, RestAdapter, MqttAdapter, ModbusAdapter } from '../src/adapters/ProtocolAdapter';
 import {
   ApiKeyAuthStrategy,
+  EstrategiaAuth,
   MtlsAuthStrategy,
   OAuth2AuthStrategy,
   TipoAutenticacion
@@ -29,6 +30,7 @@ import {
   DispositivoNoRegistradoError,
   ProtocoloNoSoportadoError
 } from '../src/errors/DomainErrors';
+import { ColectorMetricas } from '../src/utils/Metrics';
 
 describe('Evaluación de Patrones de Diseño GoF y Arquitectura Edge IoT 5G', () => {
   let persistencia: ServicioPersistencia;
@@ -145,9 +147,9 @@ describe('Evaluación de Patrones de Diseño GoF y Arquitectura Edge IoT 5G', ()
   });
 
   // =========================================================================
-  // 3. EVALUACIÓN PATRÓN STRATEGY
+  // 3. EVALUACIÓN PATRÓN STRATEGY Y PRINCIPIO DE SUSTITUCIÓN DE LISKOV (LSP)
   // =========================================================================
-  describe('Patrón Strategy (Esquemas de Autenticación Intercambiables)', () => {
+  describe('Patrón Strategy y Principio de Sustitución de Liskov (LSP)', () => {
     it('Debe aplicar autenticación API-Key en encabezados', async () => {
       const auth = new ApiKeyAuthStrategy('token-secreto-xyz');
       const res = await auth.autenticar({ dispositivoId: 'dev-1', direccionRed: '10.0.0.1' });
@@ -169,18 +171,61 @@ describe('Evaluación de Patrones de Diseño GoF y Arquitectura Edge IoT 5G', ()
       expect(headers['Authorization']).toContain('Bearer edge5g_jwt_');
     });
 
-    it('Debe validar certificados en autenticación mTLS', async () => {
-      const auth = new MtlsAuthStrategy(
+    it('Debe validar certificados en autenticación mTLS y rechazar inválidos', async () => {
+      const authValida = new MtlsAuthStrategy(
         '-----BEGIN CERTIFICATE-----\nVALID_CERT\n-----END CERTIFICATE-----',
         'PRIVATE_KEY'
       );
-      const res = await auth.autenticar({ dispositivoId: 'dev-3', direccionRed: '10.0.0.3' });
+      const res = await authValida.autenticar({ dispositivoId: 'dev-3', direccionRed: '10.0.0.3' });
       expect(res.exitoso).toBe(true);
 
       const authInvalida = new MtlsAuthStrategy('CERTIFICADO_MAL_FORMADO', 'PRIVATE_KEY');
       await expect(
         authInvalida.autenticar({ dispositivoId: 'dev-3', direccionRed: '10.0.0.3' })
       ).rejects.toThrow(AutenticacionFallidaError);
+    });
+
+    it('Demostración de Sustitución de Liskov (LSP): Cualquier estrategia sustituye a la interfaz sin romper el contrato', async () => {
+      const clienteAutenticacion = async (
+        estrategia: EstrategiaAuth,
+        dispositivoId: string
+      ): Promise<{ exito: boolean; tieneCredenciales: boolean }> => {
+        const res = await estrategia.autenticar({ dispositivoId, direccionRed: '10.50.0.10' });
+        const headers: Record<string, string> = {};
+        estrategia.inyectarCredenciales({ headers });
+        return { exito: res.exitoso, tieneCredenciales: Object.keys(headers).length > 0 };
+      };
+
+      const estrategias: EstrategiaAuth[] = [
+        new ApiKeyAuthStrategy('key-123'),
+        new MtlsAuthStrategy('-----BEGIN CERTIFICATE-----\nCERT\n-----END CERTIFICATE-----', 'KEY'),
+        new OAuth2AuthStrategy('client-id', 'secret-id')
+      ];
+
+      for (const est of estrategias) {
+        const resultado = await clienteAutenticacion(est, 'dev-lsp');
+        expect(resultado.exito).toBe(true);
+        expect(resultado.tieneCredenciales).toBe(true);
+      }
+    });
+
+    it('Intercambiabilidad de Estrategias en tiempo de ejecución sobre un mismo Adaptador', async () => {
+      const restAdapter = new RestAdapter('http://10.50.1.10:8080', 'dev-intercambio');
+
+      // 1. Inicia con API Key
+      const authApiKey = new ApiKeyAuthStrategy('key-fase-1');
+      restAdapter.asignarEstrategiaAuth(authApiKey);
+      expect(restAdapter.obtenerEstrategiaAuth()?.tipo).toBe(TipoAutenticacion.API_KEY);
+
+      // 2. Intercambio dinámico a OAuth2 sin reiniciar el adaptador
+      const authOAuth2 = new OAuth2AuthStrategy('client-fase-2', 'secret-fase-2');
+      restAdapter.asignarEstrategiaAuth(authOAuth2);
+      expect(restAdapter.obtenerEstrategiaAuth()?.tipo).toBe(TipoAutenticacion.OAUTH2);
+
+      // 3. Conexión y telemetría operan transparentemente con la nueva estrategia
+      await restAdapter.conectar();
+      const telemetria = await restAdapter.leerTelemetria();
+      expect(telemetria.dispositivoId).toBe('dev-intercambio');
     });
   });
 
@@ -283,7 +328,7 @@ describe('Evaluación de Patrones de Diseño GoF y Arquitectura Edge IoT 5G', ()
   // =========================================================================
   // 5. EVALUACIÓN INTEGRAL DE SERVICIOS Y PERSISTENCIA HÍBRIDA
   // =========================================================================
-  describe('Servicios y Persistencia Híbrida', () => {
+  describe('Servicios, Persistencia Híbrida y Métricas', () => {
     it('Debe registrar, recolectar telemetría normalizada y consultar histórico', async () => {
       const dev = await servicioRegistro.registrarDispositivo({
         id: 'sensor-lab-01',
@@ -326,6 +371,15 @@ describe('Evaluación de Patrones de Diseño GoF y Arquitectura Edge IoT 5G', ()
       await expect(
         servicioComandos.ejecutarComando('id-inexistente', { accion: 'TEST' })
       ).rejects.toThrow(DispositivoNoRegistradoError);
+    });
+
+    it('Debe registrar métricas operativas de telemetría y comandos en ColectorMetricas', () => {
+      const resumen = ColectorMetricas.getInstancia().obtenerResumen();
+
+      expect(resumen.recoleccion.exitosas).toBeGreaterThanOrEqual(1);
+      expect(resumen.comandos.ejecutados).toBeGreaterThanOrEqual(1);
+      expect(resumen.recoleccion.tasaExitoPorcentaje).toBeGreaterThan(0);
+      expect(resumen.timestamp).toBeDefined();
     });
   });
 });

@@ -11,6 +11,7 @@ import { crearRutasDispositivos } from './controllers/DeviceController';
 import { TipoDispositivo } from './domain/Device';
 import { TipoProtocolo } from './adapters/ProtocolAdapter';
 import { TipoAutenticacion } from './auth/AuthStrategy';
+import { ColectorMetricas } from './utils/Metrics';
 
 dotenv.config();
 
@@ -95,6 +96,11 @@ async function iniciarServidor() {
       total: servicioTelemetria.obtenerMotorAlertas().obtenerAlertas().length,
       alertas: servicioTelemetria.obtenerMotorAlertas().obtenerAlertas()
     });
+  });
+
+  // Endpoint de Métricas Mínimas Operativas (Monitoreo 5G / IoT)
+  app.get('/metricas', (_req: Request, res: Response) => {
+    res.json(ColectorMetricas.getInstancia().obtenerResumen());
   });
 
   // 5. Precargar los 4 dispositivos piloto del caso de estudio

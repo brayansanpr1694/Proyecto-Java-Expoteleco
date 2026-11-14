@@ -10,6 +10,8 @@ import {
 import { IServicioPersistencia } from '../persistence/Repositories';
 import { ServicioRegistro } from './DeviceService';
 import { TelemetriaCorruptaError } from '../errors/DomainErrors';
+import { StructuredLogger } from '../utils/Logger';
+import { ColectorMetricas } from '../utils/Metrics';
 
 /**
  * Servicio de Telemetría: Orquesta la recolección de datos desde los adaptadores
@@ -20,6 +22,7 @@ export class ServicioTelemetria {
   private sujeto: SujetoTelemetria = new SujetoTelemetria();
   private intervaloRecoleccion?: NodeJS.Timeout;
   private motorAlertas: MotorAlertasObserver;
+  private metricas = ColectorMetricas.getInstancia();
 
   constructor(
     private readonly servicioRegistro: ServicioRegistro,
@@ -34,7 +37,11 @@ export class ServicioTelemetria {
 
     // 2. Suscribir motor de alertas industriales
     this.motorAlertas = new MotorAlertasObserver((alerta) => {
-      console.log(`[ALERTA 5G/IoT] [${alerta.nivel}] Dispositivo ${alerta.dispositivoId}: ${alerta.mensaje}`);
+      this.metricas.registrarAlerta(alerta.nivel);
+      StructuredLogger.warn('MotorAlertas', `[${alerta.nivel}] Dispositivo ${alerta.dispositivoId}: ${alerta.mensaje}`, {
+        dispositivoId: alerta.dispositivoId,
+        metadatos: { metrica: alerta.metrica, valor: alerta.valor }
+      });
     });
     this.sujeto.suscribir(this.motorAlertas);
 
@@ -66,10 +73,26 @@ export class ServicioTelemetria {
       const normalizada = await dispositivo.recolectarTelemetria();
       await this.servicioPersistencia.actualizarEstadoDispositivo(dispositivoId, true, normalizada.timestamp);
       await this.sujeto.notificar(normalizada);
+
+      // Registrar métrica de éxito
+      this.metricas.registrarTelemetriaExitosa(dispositivo.protocolo, normalizada.metadata5G?.latenciaMs);
+
+      StructuredLogger.debug('ServicioTelemetria', 'Telemetría recolectada y normalizada exitosamente', {
+        dispositivoId,
+        protocolo: dispositivo.protocolo,
+        metadatos: { metricas: normalizada.metricas }
+      });
+
       return normalizada;
     } catch (err) {
+      this.metricas.registrarTelemetriaFallida(dispositivo.protocolo);
       const mensaje = err instanceof Error ? err.message : String(err);
-      console.error(`[ServicioTelemetria] Error al recolectar telemetría de ${dispositivoId}: ${mensaje}`);
+
+      StructuredLogger.error('ServicioTelemetria', `Error al recolectar telemetría: ${mensaje}`, err, {
+        dispositivoId,
+        protocolo: dispositivo.protocolo
+      });
+
       throw new TelemetriaCorruptaError(dispositivoId, mensaje, err);
     }
   }
@@ -80,7 +103,7 @@ export class ServicioTelemetria {
   iniciarRecoleccionPeriodica(intervaloMs: number = 3000): void {
     if (this.intervaloRecoleccion) return;
 
-    console.log(`[ServicioTelemetria] Iniciando ciclo de recolección cada ${intervaloMs}ms...`);
+    StructuredLogger.info('ServicioTelemetria', `Iniciando ciclo de recolección periódica cada ${intervaloMs}ms.`);
     this.intervaloRecoleccion = setInterval(async () => {
       const dispositivos = this.servicioRegistro.listarDispositivos();
 
@@ -90,7 +113,7 @@ export class ServicioTelemetria {
           try {
             await this.recolectarDeDispositivo(d.id);
           } catch (err) {
-            // El fallo de un dispositivo no interrumpe el ciclo de los demás
+            // Aislamiento: el fallo de un dispositivo o adaptador no interrumpe el ciclo de los demás
           }
         })
       );
@@ -101,7 +124,7 @@ export class ServicioTelemetria {
     if (this.intervaloRecoleccion) {
       clearInterval(this.intervaloRecoleccion);
       this.intervaloRecoleccion = undefined;
-      console.log('[ServicioTelemetria] Ciclo de recolección detenido.');
+      StructuredLogger.info('ServicioTelemetria', 'Ciclo de recolección periódica detenido.');
     }
   }
 
