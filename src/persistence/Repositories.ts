@@ -59,8 +59,8 @@ export class ServicioPersistencia implements IServicioPersistencia {
       return;
     }
 
+    // 1. Inicializar TypeORM (PostgreSQL)
     try {
-      // 1. Inicializar TypeORM (PostgreSQL)
       const pg = this.configuracion?.postgresConfig;
       this.dataSource = new DataSource({
         type: 'postgres',
@@ -78,17 +78,22 @@ export class ServicioPersistencia implements IServicioPersistencia {
       this.dispositivoRepo = this.dataSource.getRepository(DispositivoEntidad);
       this.credencialRepo = this.dataSource.getRepository(CredencialEntidad);
       console.log('[ServicioPersistencia] Conexión PostgreSQL (TypeORM) establecida con éxito.');
-
-      // 2. Inicializar Mongoose (MongoDB)
-      const mongoUri = this.configuracion?.mongoUri || process.env.MONGO_URI || 'mongodb://localhost:27017/edge_iot_telemetry';
-      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 3000 });
-      console.log('[ServicioPersistencia] Conexión MongoDB (Mongoose) establecida con éxito.');
-    } catch (error) {
+    } catch (pgError) {
       console.warn(
-        '[ServicioPersistencia] No fue posible conectar a PostgreSQL o MongoDB. Conmutando a modo MEMORIA transparente para garantizar operatividad:',
-        error instanceof Error ? error.message : error
+        '[ServicioPersistencia] Advertencia: No fue posible conectar a PostgreSQL. Inventario en modo memoria transitorio:',
+        pgError instanceof Error ? pgError.message : pgError
       );
-      this.enMemoria = true;
+    }
+
+    // 2. Inicializar Mongoose (MongoDB)
+    try {
+      const mongoUri = this.configuracion?.mongoUri || process.env.MONGO_URI || 'mongodb://localhost:27017/edge_iot_telemetry';
+      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 2000 });
+      console.log('[ServicioPersistencia] Conexión MongoDB (Mongoose) establecida con éxito.');
+    } catch (mongoError) {
+      console.warn(
+        '[ServicioPersistencia] Advertencia: MongoDB no disponible en ' + (process.env.MONGO_URI || 'localhost:27017') + '. Telemetría en modo memoria transitorio.'
+      );
     }
   }
 

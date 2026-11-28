@@ -1,0 +1,157 @@
+{
+  "info": {
+    "name": "Edge IoT Framework 5G - Parque Industrial Bucaramanga",
+    "_postman_id": "b49537a1-fb68-4605-8845-e05b5360fe17",
+    "description": "Colección completa de pruebas para la sustentación de laboratorio del ABP de Arquitectura y Patrones GoF.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. Monitoreo - Salud del Sistema",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "02. Monitoreo - Métricas Operativas 5G",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/metricas",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["metricas"]
+        }
+      }
+    },
+    {
+      "name": "03. Inventario - Listar Dispositivos (PostgreSQL)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/dispositivos",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["dispositivos"]
+        }
+      }
+    },
+    {
+      "name": "04. Factory - Registrar Nuevo Dispositivo en Vivo",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Cámara Perimetral Sur 5G\",\n  \"tipo\": \"CAMARA_IP\",\n  \"fabricante\": \"Axis Communications\",\n  \"protocolo\": \"REST\",\n  \"direccionRed\": \"http://10.50.1.25:8080/analytics\",\n  \"tipoAutenticacion\": \"API_KEY\",\n  \"credenciales\": {\n    \"apiKey\": \"key_live_5g_cam_access_9812\"\n  }\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/dispositivos/registro",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["dispositivos", "registro"]
+        }
+      }
+    },
+    {
+      "name": "05. Adapter - Enviar Comando Nativo a PLC Modbus",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accion\": \"ACTIVAR_VENTILACION_EMERGENCIA\",\n  \"parametros\": {\n    \"velocidadRpm\": 1800,\n    \"zona\": \"Caldera Principal\"\n  }\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/dispositivos/plc-caldera-secado-01/comando",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["dispositivos", "plc-caldera-secado-01", "comando"]
+        }
+      }
+    },
+    {
+      "name": "06. Persistencia - Consultar Histórico Telemetría (MongoDB)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/dispositivos/plc-caldera-secado-01/telemetria?limite=10",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["dispositivos", "plc-caldera-secado-01", "telemetria"],
+          "query": [
+            { "key": "limite", "value": "10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "07. Observer - Consultar Alertas Críticas Detectadas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/alertas",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["alertas"]
+        }
+      }
+    },
+    {
+      "name": "08. Inyección de Falla - Dispositivo Inexistente (Error 404)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/dispositivos/dispositivo-fantasma-999/telemetria",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["dispositivos", "dispositivo-fantasma-999", "telemetria"]
+        }
+      }
+    },
+    {
+      "name": "09. Inyección de Falla - Protocolo No Soportado (Error 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Sensor Incompatible\",\n  \"tipo\": \"SENSOR_AMBIENTAL\",\n  \"fabricante\": \"Desconocido\",\n  \"protocolo\": \"BLUETOOTH_LE\",\n  \"direccionRed\": \"ble://00:11:22\",\n  \"tipoAutenticacion\": \"API_KEY\",\n  \"credenciales\": { \"apiKey\": \"123\" }\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/dispositivos/registro",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["dispositivos", "registro"]
+        }
+      }
+    }
+  ]
+}
